@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 
-export const sharedUniforms = { uTime: { value: 0 } };
+// uWind 0..1 drives grass and tree sway; uWet 0..1 darkens and glosses the ground in rain
+export const sharedUniforms = { uTime: { value: 0 }, uWind: { value: 0.3 }, uWet: { value: 0 } };
 
 const HEADER = /* glsl */`
 attribute float aPart;

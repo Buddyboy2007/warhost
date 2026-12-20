@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { presetRegiments, defaultSetup, MAX_PER_ARMY } from '../src/ui/menu.js';
+import { presetRegiments, defaultSetup, MAX_PER_ARMY, opts } from '../src/ui/menu.js';
+import { WEATHERS } from '../src/game/weather.js';
 import { CIVS, availableUnits } from '../src/data/civs.js';
 import { buildModel } from '../src/render/models.js';
 import { UNIT_TYPES, UNIT_ORDER } from '../src/data/units.js';
@@ -40,5 +41,25 @@ describe('3D models', () => {
         }
       }
     }
+  });
+});
+
+describe('weather picker', () => {
+  it('defaults new battles to clear weather', () => {
+    expect(defaultSetup().weather).toBe('clear');
+  });
+
+  it('lists every weather with readable labels and marks the current one selected', () => {
+    const html = opts(WEATHERS, 'storm');
+    for (const [k, w] of Object.entries(WEATHERS)) {
+      expect(html).toContain(`value="${k}"`);
+      expect(html).toContain(`>${w.name}</option>`);
+    }
+    expect(html.match(/selected/g)).toHaveLength(1);
+    expect(html).toMatch(/value="storm" selected/);
+  });
+
+  it('selects nothing when the saved weather is unknown', () => {
+    expect(opts(WEATHERS, 'blizzard')).not.toContain('selected');
   });
 });
