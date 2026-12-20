@@ -1,0 +1,56 @@
+{
+  "name": "warhost",
+  "productName": "Warhost: Empires Battle Simulator",
+  "version": "0.1.0",
+  "description": "Mass historical battle simulator: pick empires, build armies, watch thousands of soldiers clash.",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "app": "vite build && electron .",
+    "app:dev": "electron . --dev",
+    "dist": "vite build && electron-builder --linux AppImage",
+    "dist:win": "vite build && electron-builder --win nsis",
+    "test": "vitest run",
+    "smoke": "vite build && electron . --snapshot=release/smoke.png"
+  },
+  "build": {
+    "appId": "io.github.warhost",
+    "files": [
+      "dist/**",
+      "electron/**"
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Game"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    }
+  },
+  "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "d3-geo": "^3.1.2",
+    "three": "^0.170.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true,
+    "esbuild@0.25.12": true
+  }
+}
