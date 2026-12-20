@@ -4,7 +4,9 @@
 //   aPart  - which rig part the vertex belongs to (animated in the shader)
 //            0 static, 1/2 left/right leg, 3 weapon arm, 4 shield arm,
 //            5..8 horse legs FL, FR, BL, BR
-//   aMat   - (metalness, roughness, tintFlag) tintFlag 1 cloth, 2 skin, 3 horse coat
+//   aMat   - (metalness, roughness, tintFlag) tintFlag 1 cloth, 2 skin, 3 horse coat,
+//            4 hair, 5 moustache, 6 beard, 7 face paint. 5-7 are shown or hidden
+//            per soldier in the shader, so one model gives many faces.
 // The look is built from each civilization's style table so eight empires get
 // eight distinct silhouettes from one code path.
 
@@ -188,8 +190,7 @@ function human(b, civ, def, opt) {
 
   // neck + head
   b.cyl(0.05, 0.055, 0.12, { ...skin, pos: v(0, 1.48, 0) });
-  b.sphere(0.105, { ...skin, pos: v(0, 1.6, 0.005), scl: [0.92, 1.08, 1] });
-  if (!lo) b.box(0.025, 0.04, 0.04, { ...skin, pos: v(0, 1.585, 0.105) });
+  face(b, civ, v, skin);
 
   helmet(b, st.helmet, P, v, ranged);
 
@@ -255,29 +256,116 @@ function human(b, civ, def, opt) {
   return { shR, shL, hipY: 0.92 + yo };
 }
 
+// ------------------------------------------------------------------ face
+// Head, features, hair, facial hair and face paint from the empire's `face`
+// table (src/data/civs.js). Hair is tinted per soldier; moustache, beard and
+// paint are switched per soldier by the shader.
+const HEAD_R = 0.105, HEAD_Y = 1.6, HEAD_Z = 0.005;
+function face(b, civ, v, skin) {
+  const F = civ.face || {};
+  const sh = F.shape || { eye: 1, nose: 1, cheek: 1 };
+  const lo = b.lo;
+  const sx = 0.92 * sh.cheek, sy = 1.08;
+  b.sphere(HEAD_R, { ...skin, pos: v(0, HEAD_Y, HEAD_Z), scl: [sx, sy, 1] });
+  // depth of the head surface at (x, y), so features sit on it
+  const zAt = (x, y) => HEAD_Z + HEAD_R * Math.sqrt(Math.max(0, 1 - (x / (HEAD_R * sx)) ** 2 - ((y - HEAD_Y) / (HEAD_R * sy)) ** 2));
+  const hair = { c: '#ffffff', f: 4, r: 0.95 };
+  const mous = { c: '#ffffff', f: 5, r: 0.95 };
+  const beard = { c: '#ffffff', f: 6, r: 0.98 };
+
+  // jaw and chin
+  b.sphere(0.05, { ...skin, pos: v(0, 1.522, zAt(0, 1.522) - 0.045), scl: [1.1 * sh.cheek, 0.8, 0.8] }, b.seg(8, 5), b.seg(6, 3));
+  if (!lo) {
+    // nose
+    const nz = zAt(0, 1.574);
+    b.box(0.022 * sh.nose, 0.04, 0.03, { ...skin, pos: v(0, 1.574, nz + 0.004), rot: [-0.15, 0, 0] });
+    b.box(0.03 * sh.nose, 0.013, 0.022, { ...skin, pos: v(0, 1.557, nz + 0.002) });
+    for (const s of [-1, 1]) {
+      // eyes, brows and ears
+      const ex = s * 0.035, ey = 1.597;
+      b.sphere(0.0115, { c: '#efe6dc', r: 0.35, pos: v(ex, ey, zAt(ex, ey) - 0.004), scl: [1.35, 0.75 * sh.eye, 0.6] }, 8, 5);
+      b.sphere(0.0072, { c: '#1d1410', r: 0.2, pos: v(ex, ey, zAt(ex, ey) + 0.0015), scl: [1, sh.eye, 0.5] }, 6, 4);
+      b.box(0.034, 0.008, 0.012, { ...hair, pos: v(s * 0.036, 1.613, zAt(s * 0.036, 1.613) + 0.001), rot: [0, s * 0.3, -s * 0.1] });
+      b.sphere(0.024, { ...skin, pos: v(s * HEAD_R * sx, 1.59, -0.005), scl: [0.45, 1, 0.72] }, 6, 4);
+    }
+    // mouth
+    b.box(0.034, 0.006, 0.01, { c: '#6b3a30', r: 0.7, pos: v(0, 1.534, zAt(0, 1.534) + 0.001) });
+  }
+
+  // hair: a cap tilted back so the forehead stays clear, plus the empire's style
+  const style = F.hairStyle || 'cropped';
+  if (style !== 'wrapped') {
+    b.add(new THREE.SphereGeometry(HEAD_R + 0.005, b.seg(14, 6), b.seg(7, 3), 0, Math.PI * 2, 0, Math.PI * 0.5),
+      { ...hair, pos: v(0, HEAD_Y + 0.004, HEAD_Z - 0.004), rot: [style === 'bowl' ? -0.3 : -0.48, 0, 0], scl: [sx + 0.02, sy, 1.04] });
+  }
+  if (style === 'long') {
+    b.box(0.19, 0.28, 0.05, { ...hair, pos: v(0, 1.47, -0.075), rot: [0.1, 0, 0] });
+    for (const s of [-1, 1]) b.box(0.03, 0.17, 0.08, { ...hair, pos: v(s * 0.092, 1.53, -0.02), rot: [0, 0, s * 0.06] });
+  } else if (style === 'braids') {
+    for (const s of [-1, 1]) {
+      b.add(new THREE.TorusGeometry(0.03, 0.011, 4, b.seg(10, 6)), { ...hair, pos: v(s * 0.1, 1.545, -0.012), rot: [0, Math.PI / 2, 0] });
+    }
+    b.limb(v(0, 1.6, -0.1), v(0, 1.47, -0.12), 0.014, 0.01, hair, 5);
+  } else if (style === 'bob') {
+    for (const s of [-1, 1]) b.box(0.03, 0.11, 0.12, { ...hair, pos: v(s * 0.09, 1.57, -0.012) });
+    b.box(0.18, 0.13, 0.04, { ...hair, pos: v(0, 1.55, -0.085) });
+  } else if (style === 'cropped' || style === 'bowl') {
+    if (!lo) for (const s of [-1, 1]) b.box(0.012, 0.04, 0.03, { ...hair, pos: v(s * 0.088, 1.6, 0.03) });
+  }
+
+  // facial hair (shown per soldier)
+  b.add(new THREE.SphereGeometry(HEAD_R + 0.008, b.seg(14, 7), b.seg(6, 3), Math.PI * 0.12, Math.PI * 0.76, Math.PI * 0.58, Math.PI * 0.34),
+    { ...beard, pos: v(0, HEAD_Y, HEAD_Z + 0.004), scl: [sx + 0.03, sy, 1.06] });
+  b.sphere(0.036, { ...beard, pos: v(0, 1.5, zAt(0, 1.52) - 0.016), scl: [1.1, 1, 0.8] }, b.seg(8, 5), b.seg(5, 3));
+  if (!lo) {
+    const mz = zAt(0, 1.546) + 0.004;
+    if (F.moustache === 'thin') {
+      for (const s of [-1, 1]) b.limb(v(s * 0.006, 1.547, mz), v(s * 0.032, 1.528, mz - 0.01), 0.0045, 0.003, mous, 4);
+    } else {
+      b.box(0.05, 0.012, 0.014, { ...mous, pos: v(0, 1.547, mz) });
+      if (F.moustache === 'droop') for (const s of [-1, 1]) b.limb(v(s * 0.024, 1.546, mz - 0.002), v(s * 0.032, 1.5, mz - 0.014), 0.008, 0.005, mous, 4);
+    }
+    // face paint (shown per soldier)
+    if (F.paint) {
+      const paint = { c: F.paint.color, f: 7, r: 0.8 };
+      for (const s of [-1, 1]) {
+        if (F.paint.pattern === 'woad') {
+          for (const k of [0, 1]) {
+            const x = s * (0.045 + k * 0.016), y = 1.572 + k * 0.004;
+            b.box(0.008, 0.046, 0.01, { ...paint, pos: v(x, y, zAt(x, y) + 0.001), rot: [0, s * 0.5, s * 0.25] });
+          }
+          b.box(0.006, 0.03, 0.01, { ...paint, pos: v(s * 0.012, 1.66, zAt(s * 0.012, 1.66) + 0.001), rot: [0, 0, s * 0.3] });
+        } else {
+          const x = s * 0.048, y = 1.578;
+          b.box(0.05, 0.016, 0.01, { ...paint, pos: v(x, y, zAt(x, y) + 0.001), rot: [0, s * 0.5, 0] });
+        }
+      }
+    }
+  }
+}
+
 function helmet(b, kind, P, v, ranged) {
   const metal = { c: P.metal, m: 0.92, r: 0.28 };
   const bronze = { c: P.bronze, m: 0.92, r: 0.32 };
   const lo = b.lo;
-  const hs = (o) => b.add(new THREE.SphereGeometry(0.122, b.seg(14, 6), b.seg(8, 4), 0, Math.PI * 2, 0, Math.PI * 0.55), o);
+  // open-faced dome: its rim sits just above the brows
+  const hs = (o) => b.add(new THREE.SphereGeometry(0.122, b.seg(14, 6), b.seg(8, 4), 0, Math.PI * 2, 0, Math.PI * 0.5), o);
   switch (kind) {
     case 'galea':
-      hs({ ...metal, pos: v(0, 1.6, 0) });
+      hs({ ...metal, pos: v(0, 1.622, -0.004) });
       b.box(0.24, 0.05, 0.1, { ...metal, pos: v(0, 1.57, -0.1), rot: [0.5, 0, 0] });
       if (!lo) {
         b.box(0.02, 0.12, 0.08, { ...metal, pos: v(0.11, 1.55, 0.04) });
         b.box(0.02, 0.12, 0.08, { ...metal, pos: v(-0.11, 1.55, 0.04) });
-        b.box(0.22, 0.02, 0.03, { ...metal, pos: v(0, 1.66, 0.11) });
+        b.box(0.22, 0.02, 0.03, { ...metal, pos: v(0, 1.668, 0.105) });
       }
       if (!ranged) b.box(0.035, 0.09, 0.27, { c: P.primary, f: 1, r: 1, pos: v(0, 1.76, -0.01) });
       break;
     case 'montefortino':
-      hs({ ...bronze, pos: v(0, 1.6, 0) });
-      b.sphere(0.025, { ...bronze, pos: v(0, 1.735, 0) });
-      b.cyl(0.14, 0.14, 0.018, { ...bronze, pos: v(0, 1.61, -0.01) });
+      hs({ ...bronze, pos: v(0, 1.624, -0.004) });
+      b.sphere(0.025, { ...bronze, pos: v(0, 1.75, -0.004) });
+      b.cyl(0.135, 0.135, 0.016, { ...bronze, pos: v(0, 1.628, -0.012) });
       if (!lo) { b.box(0.02, 0.11, 0.08, { ...bronze, pos: v(0.115, 1.55, 0.04) }); b.box(0.02, 0.11, 0.08, { ...bronze, pos: v(-0.115, 1.55, 0.04) }); }
-      // hair/moustache
-      if (!lo) b.box(0.09, 0.02, 0.02, { c: '#8a5a2b', pos: v(0, 1.55, 0.1) });
       break;
     case 'mongol':
       b.cyl(0.015, 0.125, 0.16, { ...metal, pos: v(0, 1.72, 0) });
@@ -287,16 +375,16 @@ function helmet(b, kind, P, v, ranged) {
       if (!lo) b.cyl(0.012, 0.012, 0.12, { c: P.secondary, f: 1, pos: v(0, 1.88, 0) });
       break;
     case 'wrap':
-      b.sphere(0.13, { c: P.secondary, f: 1, pos: v(0, 1.67, -0.005), scl: [1, 0.72, 1.02] });
+      b.sphere(0.13, { c: P.secondary, f: 1, pos: v(0, 1.685, -0.01), scl: [1, 0.72, 1.0] });
       if (!lo) {
-        b.add(new THREE.TorusGeometry(0.11, 0.028, 5, 12), { c: shade(P.secondary, 0.85), f: 1, pos: v(0, 1.64, 0), rot: [Math.PI / 2 + 0.15, 0, 0] });
+        b.add(new THREE.TorusGeometry(0.11, 0.028, 5, 12), { c: shade(P.secondary, 0.85), f: 1, pos: v(0, 1.65, -0.006), rot: [Math.PI / 2 + 0.15, 0, 0] });
         b.box(0.16, 0.12, 0.02, { c: P.secondary, f: 1, pos: v(0, 1.52, -0.09), rot: [-0.2, 0, 0] });
       }
       if (!ranged) b.cyl(0.02, 0.06, 0.08, { ...metal, pos: v(0, 1.77, 0) });
       break;
     case 'bascinet':
-      b.add(new THREE.SphereGeometry(0.125, b.seg(14, 6), b.seg(8, 4), 0, Math.PI * 2, 0, Math.PI * 0.6), { ...metal, pos: v(0, 1.6, -0.01), scl: [1, 1.4, 1.05] });
-      b.cyl(0.13, 0.18, 0.15, { c: shade(P.metal, 0.8), m: 0.85, r: 0.55, pos: v(0, 1.48, -0.01) });
+      b.add(new THREE.SphereGeometry(0.125, b.seg(14, 6), b.seg(8, 4), 0, Math.PI * 2, 0, Math.PI * 0.5), { ...metal, pos: v(0, 1.622, -0.012), scl: [1, 1.35, 1.05] });
+      b.cyl(0.13, 0.18, 0.12, { c: shade(P.metal, 0.8), m: 0.85, r: 0.55, pos: v(0, 1.455, -0.012) });
       if (!ranged && !lo) {
         // pointed visor
         b.add(new THREE.ConeGeometry(0.07, 0.16, 6), { ...metal, pos: v(0, 1.6, 0.15), rot: [Math.PI / 2, 0, 0], scl: [1.3, 1, 1] });
@@ -305,7 +393,7 @@ function helmet(b, kind, P, v, ranged) {
     case 'greathelm':
       if (ranged) {
         b.add(new THREE.SphereGeometry(0.125, b.seg(14, 6), 6, 0, Math.PI * 2, 0, Math.PI * 0.5), { ...metal, pos: v(0, 1.62, 0) });
-        b.cyl(0.13, 0.17, 0.14, { c: shade(P.metal, 0.8), m: 0.8, r: 0.6, pos: v(0, 1.5, 0) });
+        b.cyl(0.13, 0.17, 0.12, { c: shade(P.metal, 0.8), m: 0.8, r: 0.6, pos: v(0, 1.455, -0.01) });
       } else {
         b.cyl(0.128, 0.132, 0.3, { ...metal, pos: v(0, 1.6, 0) });
         b.cyl(0.11, 0.128, 0.03, { ...metal, pos: v(0, 1.765, 0) });
@@ -317,15 +405,13 @@ function helmet(b, kind, P, v, ranged) {
       }
       break;
     case 'inca':
-      hs({ c: P.gold, m: 0.95, r: 0.32, pos: v(0, 1.61, 0), scl: [1, 0.85, 1] });
+      hs({ c: P.gold, m: 0.95, r: 0.32, pos: v(0, 1.628, -0.004), scl: [1, 0.85, 1] });
       if (!lo) for (let k = -2; k <= 2; k++) b.box(0.02, 0.18, 0.04, { c: k % 2 ? P.primary : P.secondary, f: 1, pos: v(k * 0.03, 1.78, -0.02), rot: [0, 0, k * 0.22] });
       else b.box(0.12, 0.14, 0.03, { c: P.secondary, f: 1, pos: v(0, 1.76, -0.02) });
       b.cyl(0.012, 0.012, 0.16, { c: P.gold, m: 1, r: 0.3, pos: v(0.11, 1.52, 0.02) }); // ear spool hint
       break;
     case 'band':
     default:
-      b.sphere(0.116, { c: P.hair, r: 0.95, pos: v(0, 1.625, -0.012) }, b.seg(12, 6), b.seg(6, 3), 0, Math.PI * 2, 0, Math.PI * 0.55);
-      b.box(0.2, 0.2, 0.06, { c: P.hair, r: 0.95, pos: v(0, 1.5, -0.08) });
       b.add(new THREE.TorusGeometry(0.11, 0.016, 4, b.seg(14, 7)), { c: P.secondary, f: 1, pos: v(0, 1.645, 0), rot: [Math.PI / 2, 0, 0] });
       break;
   }

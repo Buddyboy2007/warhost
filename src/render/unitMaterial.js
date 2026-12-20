@@ -12,6 +12,7 @@ attribute vec3 aMat;
 attribute vec4 iAnim;   // phase, gait(0..1), attack(0..1, 1 = idle), death(-1..1)
 attribute vec3 iCloth;  // per soldier cloth tint
 attribute vec4 iVar;    // skin rgb, horse coat selector
+attribute vec4 iHair;   // hair rgb, face mask (1 moustache, 2 beard, 4 paint)
 uniform float uTime;
 uniform float uKind;    // 0 infantry, 1 mounted, 2 cannon
 uniform float uAtkMode; // 0 swing, 1 thrust, 2 bow, 3 crossbow, 4 cannon
@@ -22,7 +23,14 @@ varying vec2 vMat;
 mat3 rX(float a){ float c = cos(a), s = sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
 mat3 rZ(float a){ float c = cos(a), s = sin(a); return mat3(c,s,0., -s,c,0., 0.,0.,1.); }
 void rotAbout(inout vec3 p, inout vec3 n, vec3 piv, mat3 R){ p = R * (p - piv) + piv; n = R * n; }
+float hasBit(float mask, float bit){ return mod(floor(mask / bit + 0.001), 2.0); }
 vec3 animate(vec3 p, inout vec3 n){
+  // moustache, beard and face paint are switched per soldier: hidden ones
+  // collapse into the head, where they draw nothing
+  if (aMat.z > 4.5) {
+    float bit = aMat.z < 5.5 ? 1.0 : (aMat.z < 6.5 ? 2.0 : 4.0);
+    if (hasBit(floor(iHair.w + 0.5), bit) < 0.5) p = vec3(0., 1.6, 0.);
+  }
   float ph = iAnim.x, gait = iAnim.y, atk = iAnim.z, dth = iAnim.w;
   float part = aPart;
   float moving = clamp(gait * 3.0, 0., 1.);
@@ -102,11 +110,12 @@ const COLOR = /* glsl */`
 vMat = aMat.xy;
 if (aMat.z > 0.5 && aMat.z < 1.5) vColor.rgb *= iCloth;
 else if (aMat.z > 1.5 && aMat.z < 2.5) vColor.rgb *= iVar.rgb;
-else if (aMat.z > 2.5) {
+else if (aMat.z > 2.5 && aMat.z < 3.5) {
   vec3 c0 = vec3(0.20, 0.09, 0.04), c1 = vec3(0.07, 0.04, 0.025), c2 = vec3(0.36, 0.22, 0.11), c3 = vec3(0.52, 0.5, 0.47);
   float w = iVar.w * 3.0;
   vColor.rgb *= w < 1. ? mix(c0, c1, w) : (w < 2. ? mix(c1, c2, w - 1.) : mix(c2, c3, w - 2.));
 }
+else if (aMat.z > 3.5 && aMat.z < 6.5) vColor.rgb *= iHair.rgb;
 `;
 
 export function makeUnitMaterial(rig, atkMode) {

@@ -3,6 +3,9 @@
 // too small to appear on that map. Territory means "contained part of the
 // empire at its greatest extent", not "the whole modern country".
 //
+// face: hair colours and style, chance of a moustache or full beard, chance
+// and kind of face paint, and small adjustments to eye, nose and cheek shape.
+//
 // roster: unit type -> { name, historical }. historical:false units are only
 // available in Sandbox mode.
 
@@ -22,8 +25,9 @@ export const CIVS = [
     desc: 'Drilled legions of armoured swordsmen behind the curved scutum, supported by auxiliary archers, cavalry and field artillery.',
     countries: ['Italy', 'France', 'Spain', 'Portugal', 'United Kingdom', 'Belgium', 'Netherlands', 'Luxembourg', 'Switzerland', 'Austria', 'Germany', 'Hungary', 'Slovenia', 'Croatia', 'Bosnia and Herz.', 'Serbia', 'Montenegro', 'Kosovo', 'Albania', 'Macedonia', 'Greece', 'Bulgaria', 'Romania', 'Turkey', 'Cyprus', 'N. Cyprus', 'Syria', 'Lebanon', 'Israel', 'Palestine', 'Jordan', 'Iraq', 'Egypt', 'Libya', 'Tunisia', 'Algeria', 'Morocco', 'Armenia', 'Georgia', 'Azerbaijan', 'Saudi Arabia', 'Ukraine'],
     smallStates: ['Malta', 'San Marino', 'Monaco', 'Vatican City', 'Andorra', 'Liechtenstein'],
-    colors: { primary: '#9e1b1b', secondary: '#d9a521', metal: '#b8b2a6', leather: '#6b4a2b', skin: ['#c99a76', '#b98563', '#d6ab88'] },
+    colors: { primary: '#9e1b1b', secondary: '#d9a521', metal: '#b8b2a6', leather: '#6b4a2b', skin: ['#c99a76', '#b98563', '#d6ab88', '#a97a58', '#dcb594'] },
     style: { helmet: 'galea', shield: 'scutum', body: 'lorica', horseBarding: 'cloth' },
+    face: { hair: ['#1e1712', '#2b1f16', '#3a2a1c', '#140f0b'], hairStyle: 'cropped', moustache: 'trim', moustacheP: 0.05, beardP: 0.2, paintP: 0, paint: null, shape: { eye: 1, nose: 1, cheek: 1 } },
     roster: {
       spearman: { name: 'Triarii', historical: true },
       swordsman: { name: 'Legionaries', historical: true },
@@ -43,8 +47,9 @@ export const CIVS = [
     desc: 'Proud warrior bands with long iron swords, oval shields and chariot-age nobles. Ferocious at the charge, loose in formation.',
     countries: ['Ireland', 'United Kingdom', 'France', 'Belgium', 'Netherlands', 'Luxembourg', 'Switzerland', 'Germany', 'Austria', 'Czechia', 'Slovakia', 'Hungary', 'Slovenia', 'Croatia', 'Serbia', 'Bosnia and Herz.', 'Italy', 'Spain', 'Portugal', 'Poland', 'Romania', 'Bulgaria', 'Turkey'],
     smallStates: ['Liechtenstein', 'Andorra'],
-    colors: { primary: '#2e6b3c', secondary: '#c8b26a', metal: '#a8a090', leather: '#5a3e25', skin: ['#e0bfa3', '#d6af8f', '#ebcdb4'] },
+    colors: { primary: '#2e6b3c', secondary: '#c8b26a', metal: '#a8a090', leather: '#5a3e25', skin: ['#e0bfa3', '#d6af8f', '#ebcdb4', '#e6c2a4', '#cfa585'] },
     style: { helmet: 'montefortino', shield: 'oval', body: 'tunic', horseBarding: 'none' },
+    face: { hair: ['#b58a4a', '#c9a15e', '#8a4a22', '#a3602c', '#6b4a2a', '#d8bf86'], hairStyle: 'long', moustache: 'droop', moustacheP: 0.6, beardP: 0.2, paintP: 0.4, paint: { color: '#2c4f9e', pattern: 'woad' }, shape: { eye: 1, nose: 0.95, cheek: 1 } },
     roster: {
       spearman: { name: 'Spear Warband', historical: true },
       swordsman: { name: 'Oathsworn Swordsmen', historical: true },
@@ -64,8 +69,9 @@ export const CIVS = [
     desc: 'The largest contiguous land empire in history. Horse archers by the thousand, heavy lancers to finish the job, and siege engineers taken from every conquered land.',
     countries: ['Mongolia', 'China', 'Russia', 'Kazakhstan', 'Kyrgyzstan', 'Uzbekistan', 'Turkmenistan', 'Tajikistan', 'Afghanistan', 'Pakistan', 'Iran', 'Iraq', 'Turkey', 'Georgia', 'Armenia', 'Azerbaijan', 'Ukraine', 'Belarus', 'Moldova', 'North Korea', 'South Korea', 'Syria'],
     smallStates: [],
-    colors: { primary: '#22457f', secondary: '#c9a24a', metal: '#8d8a82', leather: '#5b3a22', skin: ['#c9a27c', '#b88f6a', '#d4ae88'] },
+    colors: { primary: '#22457f', secondary: '#c9a24a', metal: '#8d8a82', leather: '#5b3a22', skin: ['#c9a27c', '#b88f6a', '#d4ae88', '#a67e5c', '#c19670'] },
     style: { helmet: 'mongol', shield: 'roundSmall', body: 'lamellar', horseBarding: 'none' },
+    face: { hair: ['#0e0b09', '#17120e', '#1f1914'], hairStyle: 'braids', moustache: 'thin', moustacheP: 0.55, beardP: 0.15, paintP: 0, paint: null, shape: { eye: 0.7, nose: 0.9, cheek: 1.08 } },
     roster: {
       spearman: { name: 'Militia Spearmen', historical: true },
       swordsman: { name: 'Sabre Infantry', historical: true },
@@ -85,8 +91,9 @@ export const CIVS = [
     desc: 'The empire of the Mansas. Mounted aristocrats with lances, disciplined spear and bow infantry, and enormous armies raised from the Sahel.',
     countries: ['Mali', 'Senegal', 'Gambia', 'Guinea', 'Guinea-Bissau', 'Mauritania', 'Niger', 'Burkina Faso', "Côte d'Ivoire"],
     smallStates: [],
-    colors: { primary: '#c48a1a', secondary: '#f2ead7', metal: '#a89a80', leather: '#6a3f1f', skin: ['#5b3a24', '#6e4529', '#4a2e1c'] },
+    colors: { primary: '#c48a1a', secondary: '#f2ead7', metal: '#a89a80', leather: '#6a3f1f', skin: ['#5b3a24', '#6e4529', '#4a2e1c', '#3d2618', '#7a4e30'] },
     style: { helmet: 'wrap', shield: 'hide', body: 'robe', horseBarding: 'cloth' },
+    face: { hair: ['#0b0807', '#14100c', '#1b1611'], hairStyle: 'wrapped', moustache: 'trim', moustacheP: 0.15, beardP: 0.45, paintP: 0, paint: null, shape: { eye: 1, nose: 1.15, cheek: 1 } },
     roster: {
       spearman: { name: 'Sofa Spearmen', historical: true },
       swordsman: { name: 'Donso Warriors', historical: true },
@@ -106,8 +113,9 @@ export const CIVS = [
     desc: 'Heavy plate knights and gendarmes, Genoese crossbowmen and the first great royal artillery train of Europe.',
     countries: ['France', 'Belgium'],
     smallStates: ['Monaco', 'Andorra (co-principality)'],
-    colors: { primary: '#1d3a94', secondary: '#e2c044', metal: '#c3c6c9', leather: '#5e4026', skin: ['#e3c1a5', '#d8b293', '#eccbb1'] },
+    colors: { primary: '#1d3a94', secondary: '#e2c044', metal: '#c3c6c9', leather: '#5e4026', skin: ['#e3c1a5', '#d8b293', '#eccbb1', '#cfa283', '#e8c6a8'] },
     style: { helmet: 'bascinet', shield: 'heater', body: 'plate', horseBarding: 'caparison' },
+    face: { hair: ['#3b2a1b', '#5a4027', '#7d5a35', '#24190f', '#8a4a22'], hairStyle: 'bowl', moustache: 'trim', moustacheP: 0.15, beardP: 0.3, paintP: 0, paint: null, shape: { eye: 1, nose: 1, cheek: 1 } },
     roster: {
       spearman: { name: 'Pikemen', historical: true },
       swordsman: { name: 'Men-at-Arms', historical: true },
@@ -127,8 +135,9 @@ export const CIVS = [
     desc: 'Military orders in mail and great helms, sergeant spearmen and Italian crossbowmen holding the Levant against all comers.',
     countries: ['Israel', 'Palestine', 'Lebanon', 'Syria', 'Jordan', 'Turkey', 'Cyprus', 'N. Cyprus'],
     smallStates: [],
-    colors: { primary: '#e6e1d4', secondary: '#a5161b', metal: '#9fa3a6', leather: '#5e4026', skin: ['#d9b796', '#c9a27f', '#e3c3a5'] },
+    colors: { primary: '#e6e1d4', secondary: '#a5161b', metal: '#9fa3a6', leather: '#5e4026', skin: ['#d9b796', '#c9a27f', '#e3c3a5', '#b98b66', '#a87a56'] },
     style: { helmet: 'greathelm', shield: 'kite', body: 'mail', horseBarding: 'caparison' },
+    face: { hair: ['#3b2a1b', '#5a4027', '#24190f', '#8d6a3e', '#6e3a1e'], hairStyle: 'cropped', moustache: 'trim', moustacheP: 0.1, beardP: 0.7, paintP: 0, paint: null, shape: { eye: 1, nose: 1.05, cheek: 1 } },
     roster: {
       spearman: { name: 'Sergeant Spearmen', historical: true },
       swordsman: { name: 'Men-at-Arms', historical: true },
@@ -148,8 +157,9 @@ export const CIVS = [
     desc: 'Tawantinsuyu, the realm of the four quarters. Massed spear and mace infantry, slingers and archers from the Antisuyu, moving on the finest road network in the Americas.',
     countries: ['Peru', 'Bolivia', 'Ecuador', 'Chile', 'Argentina', 'Colombia'],
     smallStates: [],
-    colors: { primary: '#b5402a', secondary: '#e8b730', metal: '#c99a3a', leather: '#6b4628', skin: ['#a8724e', '#9a6544', '#b57d57'] },
+    colors: { primary: '#b5402a', secondary: '#e8b730', metal: '#c99a3a', leather: '#6b4628', skin: ['#a8724e', '#9a6544', '#b57d57', '#8c5a3c', '#bf8862'] },
     style: { helmet: 'inca', shield: 'squareSmall', body: 'unku', horseBarding: 'none' },
+    face: { hair: ['#0b0908', '#120e0b', '#18130f'], hairStyle: 'bob', moustache: 'thin', moustacheP: 0, beardP: 0, paintP: 0, paint: null, shape: { eye: 0.85, nose: 1.05, cheek: 1.05 } },
     roster: {
       spearman: { name: 'Hatun Runa Spearmen', historical: true },
       swordsman: { name: 'Champi Macemen', historical: true },
@@ -169,8 +179,9 @@ export const CIVS = [
     desc: 'Never conquered by the Inca or Spain for three centuries. Long-lance infantry, clubmen and some of the finest light cavalry of the Americas.',
     countries: ['Chile', 'Argentina'],
     smallStates: [],
-    colors: { primary: '#1c2c55', secondary: '#c8ccd4', metal: '#b9bdc4', leather: '#4e3420', skin: ['#a87652', '#9b6a48', '#b4815d'] },
+    colors: { primary: '#1c2c55', secondary: '#c8ccd4', metal: '#b9bdc4', leather: '#4e3420', skin: ['#a87652', '#9b6a48', '#b4815d', '#8e5e40', '#b98a64'] },
     style: { helmet: 'band', shield: 'round', body: 'poncho', horseBarding: 'none' },
+    face: { hair: ['#0b0908', '#120e0b', '#18130f'], hairStyle: 'long', moustache: 'thin', moustacheP: 0.08, beardP: 0, paintP: 0.3, paint: { color: '#8e1f1a', pattern: 'band' }, shape: { eye: 0.85, nose: 1.05, cheek: 1.05 } },
     roster: {
       spearman: { name: 'Weichafe Lancemen', historical: true },
       swordsman: { name: 'Macana Warriors', historical: true },

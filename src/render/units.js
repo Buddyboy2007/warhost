@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { UNIT_TYPES } from '../data/units.js';
 import { civById } from '../data/civs.js';
 import { buildModel, ATTACK_MODE } from './models.js';
+import { faceLook } from './faces.js';
 import { makeUnitMaterial, sharedUniforms } from './unitMaterial.js';
 import { ALIVE, DEAD, ROUT, GONE, BALL, BOLT, UNIT_ORDER } from '../game/sim.js';
 
@@ -43,6 +44,8 @@ export class UnitsView {
           geometry.setAttribute('iAnim', anim);
           geometry.setAttribute('iCloth', cloth);
           geometry.setAttribute('iVar', vari);
+          const hair = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
+          geometry.setAttribute('iHair', hair);
           const mesh = new THREE.InstancedMesh(geometry, mat, n);
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           mesh.customDepthMaterial = depth;
@@ -50,7 +53,7 @@ export class UnitsView {
           mesh.frustumCulled = false;
           mesh.count = 0;
           scene.add(mesh); this.objects.push(mesh);
-          g.meshes.push({ mesh, anim, cloth, vari, n: 0 });
+          g.meshes.push({ mesh, anim, cloth, vari, hair, n: 0 });
         }
         this.groups.push(g);
         this.groupOf[team][ti] = g;
@@ -60,6 +63,7 @@ export class UnitsView {
     // per-soldier static look
     this.tint = new Float32Array(B.N * 3);
     this.skin = new Float32Array(B.N * 4);
+    this.hair = new Float32Array(B.N * 4);
     for (let i = 0; i < B.N; i++) {
       const civ = civById(armies[B.team[i]].civId);
       const r = seeded(i), r2 = seeded(i + 0.37), r3 = seeded(i + 0.71);
@@ -67,6 +71,9 @@ export class UnitsView {
       this.tint[i * 3] = k * (0.96 + r2 * 0.08); this.tint[i * 3 + 1] = k; this.tint[i * 3 + 2] = k * (0.96 + r3 * 0.08);
       _c.set(civ.colors.skin[Math.floor(r2 * civ.colors.skin.length) % civ.colors.skin.length]);
       this.skin[i * 4] = _c.r; this.skin[i * 4 + 1] = _c.g; this.skin[i * 4 + 2] = _c.b; this.skin[i * 4 + 3] = r3;
+      const look = faceLook(civ, seeded(i + 0.13), seeded(i + 0.53), seeded(i + 0.89));
+      _c.set(look.hair);
+      this.hair[i * 4] = _c.r; this.hair[i * 4 + 1] = _c.g; this.hair[i * 4 + 2] = _c.b; this.hair[i * 4 + 3] = look.mask;
     }
 
     this.buildBanners(armies);
@@ -171,12 +178,14 @@ export class UnitsView {
       if (st === ROUT) { cl[k * 3] *= 0.8; cl[k * 3 + 1] *= 0.8; cl[k * 3 + 2] *= 0.8; }
       const va = m.vari.array;
       va[k * 4] = this.skin[i * 4]; va[k * 4 + 1] = this.skin[i * 4 + 1]; va[k * 4 + 2] = this.skin[i * 4 + 2]; va[k * 4 + 3] = this.skin[i * 4 + 3];
+      const ha = m.hair.array;
+      ha[k * 4] = this.hair[i * 4]; ha[k * 4 + 1] = this.hair[i * 4 + 1]; ha[k * 4 + 2] = this.hair[i * 4 + 2]; ha[k * 4 + 3] = this.hair[i * 4 + 3];
     }
     for (const g of this.groups) for (const m of g.meshes) {
       m.mesh.count = m.n;
       if (!m.n) continue;
       m.mesh.instanceMatrix.clearUpdateRanges(); m.mesh.instanceMatrix.addUpdateRange(0, m.n * 16); m.mesh.instanceMatrix.needsUpdate = true;
-      for (const [attr, w] of [[m.anim, 4], [m.cloth, 3], [m.vari, 4]]) { attr.clearUpdateRanges(); attr.addUpdateRange(0, m.n * w); attr.needsUpdate = true; }
+      for (const [attr, w] of [[m.anim, 4], [m.cloth, 3], [m.vari, 4], [m.hair, 4]]) { attr.clearUpdateRanges(); attr.addUpdateRange(0, m.n * w); attr.needsUpdate = true; }
     }
     this.updateBanners(alpha);
     this.updateProjectiles(alpha);
