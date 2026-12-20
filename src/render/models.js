@@ -19,12 +19,12 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export const PART = { STATIC: 0, LEG_L: 1, LEG_R: 2, ARM_W: 3, ARM_S: 4, HFL: 5, HFR: 6, HBL: 7, HBR: 8 };
 
-function shade(hex, k) {
+export function shade(hex, k) {
   const c = new THREE.Color(hex);
   return c.multiplyScalar(k);
 }
 
-class Builder {
+export class Builder {
   constructor(lo) { this.lo = lo; this.geos = []; this.partOverride = null; }
   seg(hi, lo) { return this.lo ? lo : hi; }
 
@@ -83,7 +83,7 @@ class Builder {
 }
 
 // ------------------------------------------------------------------ palette
-function palette(civ) {
+export function palette(civ) {
   const c = civ.colors;
   return {
     primary: c.primary, secondary: c.secondary, metal: c.metal, leather: c.leather,
@@ -205,16 +205,7 @@ function human(b, civ, def, opt) {
     const lh = v(0.13, 1.46, 0.58);
     b.limb(shL, lh, 0.052, 0.042, { ...armMat, p: 4 });
     b.sphere(0.042, { ...skin, p: 4, pos: lh });
-    // bow held in the left hand
-    const bow = new THREE.TorusGeometry(0.58, b.lo ? 0.018 : 0.014, 4, b.seg(16, 8), 1.9);
-    bow.rotateZ(-0.95); bow.rotateY(-Math.PI / 2); bow.translate(lh[0], lh[1], lh[2] - 0.58);
-    b.add(bow, { c: P.woodDark, r: 0.55, p: 4 });
-    if (!lo) {
-      const ty = 0.58 * Math.sin(0.95), tz = lh[2] - 0.58 + 0.58 * Math.cos(0.95);
-      b.limb([lh[0], lh[1] + ty, tz], [lh[0], lh[1] - ty, tz], 0.004, 0.004, { c: '#ddd6c4', p: 4 }, 3);
-      // nocked arrow
-      b.limb([hand[0] + 0.02, hand[1], hand[2]], [lh[0], lh[1], lh[2] + 0.12], 0.006, 0.006, { c: P.wood, p: 3 }, 3);
-    }
+    bowKit(b, P, hand, lh);
     // quiver
     b.cyl(0.05, 0.045, 0.55, { ...leather, pos: v(0.1, 1.25, -0.17), rot: [0.25, 0, -0.35] });
     if (!lo) b.cyl(0.055, 0.055, 0.08, { c: P.secondary, f: 1, pos: v(0.21, 1.54, -0.1), rot: [0.25, 0, -0.35] });
@@ -225,18 +216,7 @@ function human(b, civ, def, opt) {
     const elbowL = v(0.25, 1.18, 0.14), handL = v(0.06, 1.31, 0.62);
     b.limb(shL, elbowL, 0.055, 0.048, { ...armMat, p: 3 });
     b.limb(elbowL, handL, 0.046, 0.04, { ...skin, p: 3 });
-    // crossbow
-    b.box(0.05, 0.07, 0.78, { c: P.wood, r: 0.6, p: 3, pos: v(0, 1.33, 0.55) });
-    const prod = new THREE.TorusGeometry(0.36, 0.016, 4, b.seg(12, 6), 1.5);
-    prod.rotateZ(-0.75); prod.rotateX(-Math.PI / 2); prod.rotateY(-Math.PI / 2);
-    prod.translate(0, 1.35 + yo, 0.92 - 0.36);
-    b.add(prod, { c: P.iron, m: 0.85, r: 0.4, p: 3 });
-    if (!lo) {
-      const ex = 0.36 * Math.sin(0.75), ez = 0.92 - 0.36 + 0.36 * Math.cos(0.75);
-      b.limb([ex, 1.35 + yo, ez], [0, 1.35 + yo, 0.62], 0.004, 0.004, { c: '#ddd6c4', p: 3 }, 3);
-      b.limb([-ex, 1.35 + yo, ez], [0, 1.35 + yo, 0.62], 0.004, 0.004, { c: '#ddd6c4', p: 3 }, 3);
-      b.box(0.03, 0.03, 0.3, { c: P.wood, p: 3, pos: v(0, 1.38, 0.75) }); // loaded bolt
-    }
+    crossbowKit(b, P, yo);
     b.cyl(0.07, 0.06, 0.32, { ...leather, pos: v(0.18, 1.0, -0.1), rot: [0.1, 0, 0] }); // bolt case
   } else {
     // melee: weapon arm and shield arm
@@ -254,6 +234,36 @@ function human(b, civ, def, opt) {
 
   // regimental shading: crew and civs with secondary sashes
   return { shR, shL, hipY: 0.92 + yo };
+}
+
+
+// bow held in the left hand (lh), arrow nocked at the right hand; parts on rig part 4/3
+export function bowKit(b, P, hand, lh) {
+  const bow = new THREE.TorusGeometry(0.58, b.lo ? 0.018 : 0.014, 4, b.seg(16, 8), 1.9);
+  bow.rotateZ(-0.95); bow.rotateY(-Math.PI / 2); bow.translate(lh[0], lh[1], lh[2] - 0.58);
+  b.add(bow, { c: P.woodDark, r: 0.55, p: 4 });
+  if (!b.lo) {
+    const ty = 0.58 * Math.sin(0.95), tz = lh[2] - 0.58 + 0.58 * Math.cos(0.95);
+    b.limb([lh[0], lh[1] + ty, tz], [lh[0], lh[1] - ty, tz], 0.004, 0.004, { c: '#ddd6c4', p: 4 }, 3);
+    // nocked arrow
+    b.limb([hand[0] + 0.02, hand[1], hand[2]], [lh[0], lh[1], lh[2] + 0.12], 0.006, 0.006, { c: P.wood, p: 3 }, 3);
+  }
+}
+
+// crossbow held level in front of the chest, on rig part 3
+export function crossbowKit(b, P, yo = 0) {
+  const v = (x, y, z) => [x, y + yo, z];
+  b.box(0.05, 0.07, 0.78, { c: P.wood, r: 0.6, p: 3, pos: v(0, 1.33, 0.55) });
+  const prod = new THREE.TorusGeometry(0.36, 0.016, 4, b.seg(12, 6), 1.5);
+  prod.rotateZ(-0.75); prod.rotateX(-Math.PI / 2); prod.rotateY(-Math.PI / 2);
+  prod.translate(0, 1.35 + yo, 0.92 - 0.36);
+  b.add(prod, { c: P.iron, m: 0.85, r: 0.4, p: 3 });
+  if (!b.lo) {
+    const ex = 0.36 * Math.sin(0.75), ez = 0.92 - 0.36 + 0.36 * Math.cos(0.75);
+    b.limb([ex, 1.35 + yo, ez], [0, 1.35 + yo, 0.62], 0.004, 0.004, { c: '#ddd6c4', p: 3 }, 3);
+    b.limb([-ex, 1.35 + yo, ez], [0, 1.35 + yo, 0.62], 0.004, 0.004, { c: '#ddd6c4', p: 3 }, 3);
+    b.box(0.03, 0.03, 0.3, { c: P.wood, p: 3, pos: v(0, 1.38, 0.75) }); // loaded bolt
+  }
 }
 
 // ------------------------------------------------------------------ face
@@ -344,7 +354,7 @@ function face(b, civ, v, skin) {
   }
 }
 
-function helmet(b, kind, P, v, ranged) {
+export function helmet(b, kind, P, v, ranged) {
   const metal = { c: P.metal, m: 0.92, r: 0.28 };
   const bronze = { c: P.bronze, m: 0.92, r: 0.32 };
   const lo = b.lo;
@@ -417,7 +427,7 @@ function helmet(b, kind, P, v, ranged) {
   }
 }
 
-function weapon(b, kind, P, h, opt) {
+export function weapon(b, kind, P, h, opt) {
   const steel = { c: '#cfd3d6', m: 1, r: 0.18, p: 3 };
   const wood = { c: P.wood, r: 0.65, p: 3 };
   const at = (d, t) => [h[0] + d[0] * t, h[1] + d[1] * t, h[2] + d[2] * t];
@@ -444,7 +454,7 @@ function weapon(b, kind, P, h, opt) {
   }
 }
 
-function shield(b, kind, P, v, def, opt) {
+export function shield(b, kind, P, v, def, opt) {
   const face = { c: P.primary, f: 1, r: 0.7, p: 4 };
   const trim = { c: P.secondary, f: 1, r: 0.6, p: 4 };
   const boss = { c: P.metal, m: 0.95, r: 0.25, p: 4 };

@@ -1,0 +1,208 @@
+{
+ "version": 1,
+ "source": "Quaternius CC0: Universal Base Characters, Modular Character Outfits - Fantasy, Universal Animation Library (Standard)",
+ "vertices": 2173,
+ "triangles": 3876,
+ "bones": [
+  "root",
+  "pelvis",
+  "spine_01",
+  "spine_02",
+  "spine_03",
+  "neck_01",
+  "Head",
+  "clavicle_l",
+  "upperarm_l",
+  "lowerarm_l",
+  "hand_l",
+  "index_01_l",
+  "index_02_l",
+  "index_03_l",
+  "index_04_leaf_l",
+  "middle_01_l",
+  "middle_02_l",
+  "middle_03_l",
+  "middle_04_leaf_l",
+  "pinky_01_l",
+  "pinky_02_l",
+  "pinky_03_l",
+  "pinky_04_leaf_l",
+  "ring_01_l",
+  "ring_02_l",
+  "ring_03_l",
+  "ring_04_leaf_l",
+  "thumb_01_l",
+  "thumb_02_l",
+  "thumb_03_l",
+  "thumb_04_leaf_l",
+  "clavicle_r",
+  "upperarm_r",
+  "lowerarm_r",
+  "hand_r",
+  "index_01_r",
+  "index_02_r",
+  "index_03_r",
+  "index_04_leaf_r",
+  "middle_01_r",
+  "middle_02_r",
+  "middle_03_r",
+  "middle_04_leaf_r",
+  "pinky_01_r",
+  "pinky_02_r",
+  "pinky_03_r",
+  "pinky_04_leaf_r",
+  "ring_01_r",
+  "ring_02_r",
+  "ring_03_r",
+  "ring_04_leaf_r",
+  "thumb_01_r",
+  "thumb_02_r",
+  "thumb_03_r",
+  "thumb_04_leaf_r",
+  "thigh_l",
+  "calf_l",
+  "foot_l",
+  "ball_l",
+  "ball_leaf_l",
+  "thigh_r",
+  "calf_r",
+  "foot_r",
+  "ball_r",
+  "ball_leaf_r"
+ ],
+ "fps": 30,
+ "frameRows": 509,
+ "clips": {
+  "idle": {
+   "start": 0,
+   "frames": 75,
+   "duration": 2.5,
+   "loop": true,
+   "src": "Idle_Loop"
+  },
+  "guard": {
+   "start": 75,
+   "frames": 50,
+   "duration": 1.6666666269302368,
+   "loop": true,
+   "src": "Sword_Idle"
+  },
+  "walk": {
+   "start": 125,
+   "frames": 40,
+   "duration": 1.3333333730697632,
+   "loop": true,
+   "src": "Walk_Loop"
+  },
+  "jog": {
+   "start": 165,
+   "frames": 28,
+   "duration": 0.9333333373069763,
+   "loop": true,
+   "src": "Jog_Fwd_Loop"
+  },
+  "run": {
+   "start": 193,
+   "frames": 20,
+   "duration": 0.6666666865348816,
+   "loop": true,
+   "src": "Sprint_Loop"
+  },
+  "swing": {
+   "start": 213,
+   "frames": 47,
+   "duration": 1.5333333015441895,
+   "loop": false,
+   "src": "Sword_Attack"
+  },
+  "thrust": {
+   "start": 260,
+   "frames": 27,
+   "duration": 0.8666666746139526,
+   "loop": false,
+   "src": "Punch_Jab"
+  },
+  "aim": {
+   "start": 287,
+   "frames": 63,
+   "duration": 2.0999999046325684,
+   "loop": true,
+   "src": "Spell_Simple_Idle_Loop"
+  },
+  "shoot": {
+   "start": 350,
+   "frames": 16,
+   "duration": 0.5,
+   "loop": false,
+   "src": "Spell_Simple_Shoot"
+  },
+  "xbowIdle": {
+   "start": 366,
+   "frames": 50,
+   "duration": 1.6666666269302368,
+   "loop": true,
+   "src": "Pistol_Idle_Loop"
+  },
+  "xbowShoot": {
+   "start": 416,
+   "frames": 20,
+   "duration": 0.6333333253860474,
+   "loop": false,
+   "src": "Pistol_Shoot"
+  },
+  "death": {
+   "start": 436,
+   "frames": 73,
+   "duration": 2.4000000953674316,
+   "loop": false,
+   "src": "Death01"
+  }
+ },
+ "layout": {
+  "position": {
+   "offset": 0,
+   "length": 6519,
+   "type": "Float32Array"
+  },
+  "normal": {
+   "offset": 26076,
+   "length": 6519,
+   "type": "Float32Array"
+  },
+  "color": {
+   "offset": 52152,
+   "length": 6519,
+   "type": "Uint8Array"
+  },
+  "region": {
+   "offset": 58672,
+   "length": 2173,
+   "type": "Uint8Array"
+  },
+  "skinIndex": {
+   "offset": 60848,
+   "length": 8692,
+   "type": "Uint8Array"
+  },
+  "skinWeight": {
+   "offset": 69540,
+   "length": 8692,
+   "type": "Uint8Array"
+  },
+  "index": {
+   "offset": 78232,
+   "length": 11628,
+   "type": "Uint16Array"
+  },
+  "bind": {
+   "offset": 101488,
+   "length": 1040,
+   "type": "Float32Array"
+  },
+  "frames": {
+   "offset": 105648,
+   "length": 397020,
+   "type": "Float32Array"
+  }
+ }
+}

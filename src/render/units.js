@@ -10,8 +10,12 @@ import { buildModel, ATTACK_MODE } from './models.js';
 import { faceLook } from './faces.js';
 import { makeUnitMaterial, sharedUniforms } from './unitMaterial.js';
 import { ALIVE, DEAD, ROUT, GONE, BALL, BOLT, UNIT_ORDER } from '../game/sim.js';
+import { buildRiggedModel, makeBoneTexture, makeRigMaterial, frameRows } from './soldierRig.js';
+import { clipFor } from './soldierClips.js';
 
 const LOD_DIST = 85;
+// inside this the rigged, skeletally animated soldier replaces the procedural one
+export const RIG_DIST = 34;
 const _frustum = new THREE.Frustum();
 const _pm = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
@@ -20,9 +24,16 @@ const _c = new THREE.Color();
 function seeded(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
 export class UnitsView {
-  constructor(scene, battle, armies, quality) {
+  constructor(scene, battle, armies, quality, rigAsset = null) {
     this.scene = scene; this.B = battle; this.groups = []; this.objects = [];
     this.quality = quality;
+    this.rigAsset = rigAsset;
+    let rigMat = null;
+    if (rigAsset) {
+      this.boneTex = makeBoneTexture(rigAsset);
+      rigMat = makeRigMaterial(this.boneTex);
+      this.objects.push({ material: rigMat.mat, customDepthMaterial: rigMat.depth });
+    }
     const B = battle;
     const counts = armies.map(() => new Array(UNIT_ORDER.length).fill(0));
     for (let i = 0; i < B.N; i++) counts[B.team[i]][B.type[i]]++;
@@ -34,10 +45,13 @@ export class UnitsView {
         const n = counts[team][ti];
         if (!n) return;
         const def = UNIT_TYPES[type];
-        const g = { team, ti, meshes: [] };
-        for (const lo of [false, true]) {
-          const { geometry, rig } = buildModel(civ, type, def, lo);
-          const { mat, depth } = makeUnitMaterial(rig, ATTACK_MODE[def.attack]);
+        const g = { team, ti, meshes: [], rig: null, attack: def.attack };
+        const tiers = [false, true];
+        if (rigMat && !def.mounted && def.cls !== 'siege') tiers.push('rig');
+        for (const lo of tiers) {
+          const rigged = lo === 'rig';
+          const { geometry, rig } = rigged ? { geometry: buildRiggedModel(rigAsset, civ, type, def) } : buildModel(civ, type, def, lo);
+          const { mat, depth } = rigged ? rigMat : makeUnitMaterial(rig, ATTACK_MODE[def.attack]);
           const anim = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
           const cloth = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
           const vari = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -52,8 +66,11 @@ export class UnitsView {
           mesh.castShadow = true; mesh.receiveShadow = true;
           mesh.frustumCulled = false;
           mesh.count = 0;
-          scene.add(mesh); this.objects.push(mesh);
+          scene.add(mesh);
+          // the shared rig material is disposed once, via its own entry above
+          this.objects.push(rigged ? { mesh, geometry, keep: true } : mesh);
           g.meshes.push({ mesh, anim, cloth, vari, hair, n: 0 });
+          if (rigged) g.rig = g.meshes[g.meshes.length - 1];
         }
         this.groups.push(g);
         this.groupOf[team][ti] = g;
@@ -150,7 +167,11 @@ export class UnitsView {
     _frustum.setFromProjectionMatrix(_pm);
     const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
     const lod2 = (LOD_DIST * this.quality.lod) ** 2;
-    const { x, z, y, px, pz, py, face, state, team, type, phase, speed, atkT, deathT, vari } = B;
+    const rig2 = (RIG_DIST * this.quality.lod) ** 2;
+    const time = sharedUniforms.uTime.value;
+    const meta = this.rigAsset?.meta;
+    const sv = { state: 0, speed: 0, phase: 0, atkT: 1, deathT: 0, engaged: false, attack: 'swing' };
+    const { x, z, y, px, pz, py, face, state, team, type, phase, speed, atkT, deathT, vari, target } = B;
     for (let i = 0; i < B.N; i++) {
       const st = state[i];
       if (st === GONE) continue;
@@ -160,7 +181,8 @@ export class UnitsView {
       if (!_frustum.intersectsSphere(_sphere)) continue;
       const g = this.groupOf[team[i]][type[i]];
       const d2 = (X - cx) ** 2 + (Z - cz) ** 2 + (Y - cy) ** 2;
-      const m = g.meshes[d2 < lod2 ? 0 : 1];
+      const rigged = g.rig && d2 < rig2;
+      const m = rigged ? g.rig : g.meshes[d2 < lod2 ? 0 : 1];
       const k = m.n++;
       const arr = m.mesh.instanceMatrix.array, o = k * 16;
       const f = face[i], s = Math.sin(f), c = Math.cos(f);
@@ -169,10 +191,18 @@ export class UnitsView {
       arr[o + 8] = s; arr[o + 9] = 0; arr[o + 10] = c; arr[o + 11] = 0;
       arr[o + 12] = X; arr[o + 13] = Y; arr[o + 14] = Z; arr[o + 15] = 1;
       const an = m.anim.array;
+      if (rigged) {
+        sv.state = st; sv.speed = st === DEAD ? 0 : speed[i]; sv.phase = phase[i]; sv.atkT = atkT[i];
+        sv.deathT = deathT[i]; sv.engaged = target[i] >= 0; sv.attack = g.attack;
+        const { clip, t } = clipFor(sv, time, this.skin[i * 4 + 3]);
+        const fr = frameRows(meta, clip, t);
+        an[k * 4] = fr[0]; an[k * 4 + 1] = fr[1]; an[k * 4 + 2] = fr[2]; an[k * 4 + 3] = 0;
+      } else {
       an[k * 4] = phase[i];
       an[k * 4 + 1] = st === DEAD ? 0 : Math.min(1, speed[i]);
       an[k * 4 + 2] = atkT[i];
       an[k * 4 + 3] = st === DEAD ? deathT[i] * (vari[i] > 0.5 ? 1 : -1) * (vari[i] > 0.85 ? -1 : 1) || 0.001 : 0;
+      }
       const cl = m.cloth.array;
       cl[k * 3] = this.tint[i * 3]; cl[k * 3 + 1] = this.tint[i * 3 + 1]; cl[k * 3 + 2] = this.tint[i * 3 + 2];
       if (st === ROUT) { cl[k * 3] *= 0.8; cl[k * 3 + 1] *= 0.8; cl[k * 3 + 2] *= 0.8; }
@@ -262,8 +292,10 @@ export class UnitsView {
   }
 
   dispose() {
+    this.boneTex?.dispose();
     for (const o of this.objects) {
-      this.scene.remove(o);
+      if (o.keep) { this.scene.remove(o.mesh); o.geometry.dispose(); o.mesh.dispose(); continue; }
+      if (o.isObject3D) this.scene.remove(o);
       o.geometry?.dispose();
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) m?.dispose();

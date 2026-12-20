@@ -37,8 +37,19 @@ const SPEEDS = [0.25, 0.5, 1, 2, 4];
 const _v = new THREE.Vector3();
 
 /** One battle: the simulation and everything drawing it. */
+// the rigged near-camera soldier; loaded once, in its own chunk. A failed
+// load leaves every soldier on the procedural models.
+let soldierAsset, rigAsset = null;
+function loadSoldierAsset() {
+  soldierAsset ??= import('./render/soldierAsset.js').then(m => m.loadSoldier()).then(a => (rigAsset = a)).catch(err => {
+    console.warn('Rigged soldiers unavailable, using procedural models:', err);
+    return null;
+  });
+  return soldierAsset;
+}
+
 class Session {
-  constructor(setup, { demo = false } = {}) {
+  constructor(setup, { demo = false, rigAsset = null } = {}) {
     this.setup = setup; this.demo = demo;
     for (const a of setup.armies) a.name = civById(a.civId).name;
     const field = BATTLEFIELDS[setup.field] || BATTLEFIELDS.plains;
@@ -47,7 +58,7 @@ class Session {
     const heightAt = makeHeightSampler(makeHeight(field, 7 + ((setup.seed | 0) % 50)));
     this.B = createBattle(setup, heightAt);
     this.world = new World(renderer, field, time, this.gfx, heightAt, { lowDetail: false });
-    this.units = new UnitsView(this.world.scene, this.B, setup.armies, this.gfx);
+    this.units = new UnitsView(this.world.scene, this.B, setup.armies, this.gfx, rigAsset);
     this.fx = new Effects(this.world.scene, this.world);
     this.weather = new WeatherFX(this.world, setup.weather || 'clear', setup.seed, {
       audio: demo ? null : new WeatherAudio(),
@@ -164,7 +175,7 @@ async function withLoading(text, fn) {
   loading.hidden = false;
   // let the overlay paint before the heavy build
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-  try { return fn(); } finally { loading.hidden = true; }
+  try { return await fn(); } finally { loading.hidden = true; }
 }
 
 function endSession() {
@@ -176,9 +187,10 @@ async function showMenu() {
   endSession();
   document.body.classList.add('in-menu');
   document.body.classList.remove('in-battle');
-  await withLoading('Preparing the field…', () => {
+  await withLoading('Preparing the field…', async () => {
+    await loadSoldierAsset();
     try {
-      session = new Session(demoSetup(), { demo: true });
+      session = new Session(demoSetup(), { demo: true, rigAsset });
       session.onOver = () => setTimeout(() => { if (session?.demo) showMenuBackdropRestart(); }, 6000);
     } catch (err) { console.error(err); session = null; }
   });
@@ -189,7 +201,7 @@ function showMenuBackdropRestart() {
   // new demo battle behind the menu, without touching the menu DOM
   const old = session;
   try {
-    session = new Session(demoSetup(), { demo: true });
+    session = new Session(demoSetup(), { demo: true, rigAsset });
     session.onOver = () => setTimeout(() => { if (session?.demo) showMenuBackdropRestart(); }, 6000);
   } catch (err) { console.error(err); session = null; }
   old?.dispose();
@@ -201,8 +213,9 @@ async function startBattle(setup) {
   document.body.classList.remove('in-menu');
   document.body.classList.add('in-battle');
   const total = setup.armies.reduce((s, a) => s + a.regiments.reduce((t, r) => t + r.count, 0), 0);
-  await withLoading(`Mustering ${total.toLocaleString()} soldiers…`, () => {
-    session = new Session(structuredClone(setup));
+  await withLoading(`Mustering ${total.toLocaleString()} soldiers…`, async () => {
+    await loadSoldierAsset();
+    session = new Session(structuredClone(setup), { rigAsset });
   });
   const s = session;
   hud = new Hud(ui, s.setup, {
