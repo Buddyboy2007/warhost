@@ -18,7 +18,11 @@ import { CameraRig } from './render/camera.js';
 import { Menu, presetRegiments } from './ui/menu.js';
 import { Hud } from './ui/hud.js';
 import { WeatherFX } from './render/weather.js';
-import { WeatherAudio, isMuted } from './audio/weatherAudio.js';
+import { WeatherAudio } from './audio/weatherAudio.js';
+import { getAudio } from './audio/engine.js';
+import { MusicDirector } from './audio/music.js';
+import { BattleAudio } from './audio/battleAudio.js';
+import { AudioPanel } from './ui/audioPanel.js';
 
 const canvas = document.getElementById('view');
 const ui = document.getElementById('ui');
@@ -34,6 +38,10 @@ try {
 }
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
+const audio = getAudio();
+const music = new MusicDirector(audio);
+const soundPanel = new AudioPanel(audio);
+soundPanel.onChange = (m) => hud?.setMuted(m);
 const _v = new THREE.Vector3();
 
 /** One battle: the simulation and everything drawing it. */
@@ -53,6 +61,8 @@ class Session {
       audio: demo ? null : new WeatherAudio(),
       rainDrops: this.gfx.grass >= 150000 ? 16000 : 9000
     });
+    this.sound = demo ? null : new BattleAudio(audio, this.B);
+    this.heard = [];
     this.rig = new CameraRig(this.world.camera, canvas, heightAt);
     this.rig.onClick = (e) => this.pick(e);
     this.acc = 0; this.visTime = 0;
@@ -73,9 +83,12 @@ class Session {
     const simDt = realDt * this.rate;
     this.acc += simDt;
     let steps = 0;
+    const heard = this.heard;
+    heard.length = 0;
     while (this.acc >= DT && steps < 8) {
       tick(B, DT);
       this.fx.handleEvents(B, B.events);
+      if (this.sound) for (const e of B.events) heard.push(e);
       for (const e of B.events) if (e.t === 'over') this.onOver?.(e);
       B.events.length = 0;
       this.acc -= DT; steps++;
@@ -90,6 +103,11 @@ class Session {
     this.units.update(alpha, this.world.camera, this.rig.follow);
     this.weather.update(simDt, this.visTime, this.world.camera);
     this.world.render(this.visTime);
+    if (this.sound) {
+      if (this.paused) this.sound.silence();
+      else this.sound.update(heard, this.world.camera, steps * DT, realDt, this.rate);
+      music.setIntensity(this.sound.intensity);
+    }
   }
 
   shadowFocus() {
@@ -125,6 +143,7 @@ class Session {
   dispose() {
     this.rig.dispose();
     this.fx.dispose();
+    this.sound?.dispose();
     this.weather.dispose();
     this.units.dispose();
     this.world.dispose();
@@ -183,6 +202,7 @@ async function showMenu() {
     } catch (err) { console.error(err); session = null; }
   });
   menu.showTitle();
+  music.play('title');
 }
 
 function showMenuBackdropRestart() {
@@ -205,6 +225,9 @@ async function startBattle(setup) {
     session = new Session(structuredClone(setup));
   });
   const s = session;
+  soundPanel.close();
+  music.setIntensity(0);
+  music.play('battle');
   hud = new Hud(ui, s.setup, {
     setSpeed: (v) => { s.speed = v; s.slowmo = false; s.paused = false; },
     togglePause: () => { s.paused = !s.paused; },
@@ -212,11 +235,13 @@ async function startBattle(setup) {
     setCamera: (m) => setCamera(m),
     toMenu: () => showMenu(),
     cycleWeather: () => cycleWeather(),
-    toggleSound: () => { const m = !isMuted(); s.weather.audio?.setMuted(m); return m; }
+    toggleSound: () => soundPanel.toggleMute(),
+    openSound: () => soundPanel.toggle()
   });
   s.onOver = () => {
     if (s.endShown) return;
     s.endShown = true;
+    music.play('victory');
     setTimeout(() => {
       if (session !== s || !hud) return;
       hud.showEnd(s.B, {
@@ -261,6 +286,11 @@ function setCamera(m) {
 window.addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, select, textarea')) return;
   if (e.code === 'F11' && isElectron) return; // handled by the shell
+  if (e.code === 'KeyM') {
+    const m = soundPanel.toggleMute();
+    hud?.toast(m ? 'Sound muted' : 'Sound on');
+    return;
+  }
   const s = session;
   if (!s || s.demo) return;
   switch (e.code) {
@@ -270,7 +300,6 @@ window.addEventListener('keydown', (e) => {
     case 'KeyT': s.slowmo = !s.slowmo; break;
     case 'KeyH': hud?.toggleHidden(); break;
     case 'KeyN': cycleWeather(); break;
-    case 'KeyM': hud?.toggleSound(); break;
     case 'F1': hud?.toggleHelp(); e.preventDefault(); break;
     case 'Digit1': setCamera('rts'); break;
     case 'Digit2': setCamera('free'); break;
@@ -309,7 +338,7 @@ function loop(now) {
 }
 
 // expose for debugging and automated checks
-window.__warhost = { get session() { return session; }, startBattle, showMenu, menu };
+window.__warhost = { get session() { return session; }, startBattle, showMenu, menu, audio, music };
 
 showMenu();
 requestAnimationFrame(loop);
