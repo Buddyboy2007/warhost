@@ -1,21 +1,19 @@
 // Procedural weather sound: rain hiss, wind and thunder, all synthesised with
 // WebAudio from noise, so the game ships no audio files.
 
-const MUTE_KEY = 'warhost.muted';
-
-export function isMuted() {
-  try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
-}
+import { getAudio } from './engine.js';
+export { isMuted } from './settings.js';
 
 export class WeatherAudio {
-  constructor() {
-    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!AC) { this.ok = false; return; }
-    this.ok = true;
-    const ctx = this.ctx = new AC();
+  constructor(engine = getAudio()) {
+    this.ok = engine.ok;
+    if (!this.ok) return;
+    this.engine = engine;
+    const ctx = this.ctx = engine.ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = isMuted() ? 0 : 0.9;
-    this.master.connect(ctx.destination);
+    this.master.gain.value = 0.9;
+    this.master.connect(engine.amb);
+    this.sources = [];
     this.noise = this.makeNoise(3);
     this.brown = this.makeNoise(6, true);
 
@@ -37,6 +35,7 @@ export class WeatherAudio {
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.09;
     const lfoG = ctx.createGain(); lfoG.gain.value = 180;
     lfo.connect(lfoG).connect(wf.frequency); lfo.start();
+    this.sources.push(lfo);
     wn.connect(wf).connect(this.windGain).connect(this.master);
   }
 
@@ -54,6 +53,7 @@ export class WeatherAudio {
   loop(buf, offset = 0) {
     const s = this.ctx.createBufferSource();
     s.buffer = buf; s.loop = true; s.start(0, offset * buf.duration);
+    this.sources.push(s);
     return s;
   }
 
@@ -101,13 +101,12 @@ export class WeatherAudio {
     }
   }
 
-  setMuted(m) {
-    try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* storage off */ }
-    if (this.ok) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.05);
-  }
-
   dispose() {
-    if (this.ok) this.ctx.close();
+    if (!this.ok) return;
     this.ok = false;
+    const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(0, t, 0.1);
+    for (const src of this.sources) { try { src.stop(t + 0.5); } catch { /* stopped */ } }
+    setTimeout(() => this.master.disconnect(), 800);
   }
 }

@@ -5,7 +5,7 @@ import { civById } from '../data/civs.js';
 import { UNIT_TYPES, UNIT_ORDER } from '../data/units.js';
 import { emblemSVG } from './emblems.js';
 import { UNIT_ICONS } from './icons.js';
-import { isMuted } from '../audio/weatherAudio.js';
+import { isMuted } from '../audio/settings.js';
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -51,7 +51,7 @@ export class Hud {
         </div>
         <div class="hud-group">
           <button class="wx" data-act="weather" title="Change the weather (N)"><i class="wx-ico"></i><span class="wx-name">Clear</span></button>
-          <button class="icon-btn${isMuted() ? ' off' : ''}" data-act="sound" title="Weather sound on/off (M)">♪</button>
+          <button class="icon-btn${isMuted() ? ' off' : ''}" data-act="sound" title="Sound and music (M mutes)">♪</button>
           <button class="icon-btn" data-act="help" title="Controls (F1)">?</button>
           <button class="icon-btn" data-act="hide" title="Hide interface (H)">◐</button>
           <button class="btn btn-ghost sm" data-act="menu">End battle</button>
@@ -63,7 +63,8 @@ export class Hud {
         <b>Camera</b> WASD pan · Q/E rotate · R/F tilt · wheel zoom · right-drag orbit · Shift faster<br/>
         <b>Modes</b> 1 tactical · 2 free fly · 3 cinematic · click soldier to follow · V first person · Esc back<br/>
         <b>Time</b> Space pause · [ ] speed · T slow motion · H hide interface · F1 this help<br/>
-        <b>Weather</b> N change weather · M weather sound on/off
+        <b>Weather</b> N change weather<br/>
+        <b>Sound</b> ♪ volume for music and battle · M mute all
       </div>
       <div class="hud-fps"></div>`;
     root.append(this.el);
@@ -83,7 +84,7 @@ export class Hud {
       else if (b.dataset.act === 'help') this.toggleHelp();
       else if (b.dataset.act === 'menu') this.h.toMenu();
       else if (b.dataset.act === 'weather') this.h.cycleWeather?.();
-      else if (b.dataset.act === 'sound') this.toggleSound();
+      else if (b.dataset.act === 'sound') this.h.openSound?.();
       b.blur();
     });
     this.last = '';
@@ -92,9 +93,11 @@ export class Hud {
   toggleSound() {
     const muted = this.h.toggleSound?.();
     if (muted === undefined) return;
-    this.q('[data-act="sound"]').classList.toggle('off', muted);
-    this.toast(muted ? 'Weather sound off' : 'Weather sound on');
+    this.setMuted(muted);
+    this.toast(muted ? 'Sound muted' : 'Sound on');
   }
+
+  setMuted(muted) { this.q('[data-act="sound"]').classList.toggle('off', muted); }
 
   toggleHelp() { const hp = this.q('.hud-help'); hp.hidden = !hp.hidden; }
   setHidden(v) { this.el.classList.toggle('hidden', v); this.hiddenUI = v; if (v) this.toast('Interface hidden. Press H to show it.'); }

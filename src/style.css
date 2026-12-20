@@ -250,3 +250,18 @@ select:focus, input:focus { outline: 1px solid var(--gold); }
 .wx[data-kind="storm"] .wx-ico { background: linear-gradient(#6c737c 55%, transparent 55%); box-shadow: none; border-radius: 6px; width: 17px; height: 16px; }
 .wx[data-kind="storm"] .wx-ico::after { content: ''; position: absolute; left: 6px; top: 8px; width: 6px; height: 9px; background: #ffe066; clip-path: polygon(40% 0, 100% 0, 60% 45%, 100% 45%, 10% 100%, 35% 55%, 0 55%); }
 .icon-btn.off { opacity: .45; text-decoration: line-through; }
+
+/* ---------------------------------------------------------------- sound panel */
+.audio-fab { position: fixed; top: 16px; right: 16px; z-index: 40; }
+body.in-battle .audio-fab { display: none; }
+.audio-panel { position: fixed; z-index: 41; top: 58px; right: 16px; width: 280px; background: var(--panel); border: 1px solid var(--line-soft); border-radius: 10px; padding: 12px 16px 10px; font-size: 13px; color: #cfc7b6; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+body.in-battle .audio-panel { top: auto; bottom: 74px; }
+.audio-panel[hidden] { display: none; }
+.audio-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.audio-head b { font-family: 'Cinzel', serif; color: var(--gold); letter-spacing: .06em; }
+.audio-mute { background: transparent; color: inherit; border: 1px solid var(--line-soft); border-radius: 99px; padding: 3px 12px; font: inherit; cursor: pointer; }
+.audio-mute.on { background: var(--gold); color: #1a140c; border-color: var(--gold); }
+.audio-row { display: grid; grid-template-columns: 110px 1fr 30px; align-items: center; gap: 8px; padding: 4px 0; }
+.audio-row input { accent-color: var(--gold); width: 100%; }
+.audio-row input:disabled { opacity: .4; }
+.audio-row output { text-align: right; font-variant-numeric: tabular-nums; color: #9d9583; }
