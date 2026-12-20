@@ -241,3 +241,12 @@ select:focus, input:focus { outline: 1px solid var(--gold); }
   .civ-grid { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line-soft); }
   .civ-tile-name { display: none; }
 }
+
+/* weather chip: icon drawn with CSS so no image assets are needed */
+.hud-group .wx { display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; }
+.wx-ico { width: 15px; height: 15px; border-radius: 50%; background: #f5c851; box-shadow: 0 0 8px #f5c85188; flex: none; position: relative; }
+.wx[data-kind="cloudy"] .wx-ico { background: #c9d0d8; box-shadow: none; border-radius: 8px 8px 5px 5px; width: 18px; height: 11px; }
+.wx[data-kind="rain"] .wx-ico { background: linear-gradient(#a7b0ba 55%, transparent 55%), repeating-linear-gradient(100deg, transparent 0 3px, #7fb2e6 3px 4px); box-shadow: none; border-radius: 6px; width: 17px; height: 16px; }
+.wx[data-kind="storm"] .wx-ico { background: linear-gradient(#6c737c 55%, transparent 55%); box-shadow: none; border-radius: 6px; width: 17px; height: 16px; }
+.wx[data-kind="storm"] .wx-ico::after { content: ''; position: absolute; left: 6px; top: 8px; width: 6px; height: 9px; background: #ffe066; clip-path: polygon(40% 0, 100% 0, 60% 45%, 100% 45%, 10% 100%, 35% 55%, 0 55%); }
+.icon-btn.off { opacity: .45; text-decoration: line-through; }

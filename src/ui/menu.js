@@ -4,6 +4,7 @@
 import { CIVS, civById, availableUnits, displayCountry } from '../data/civs.js';
 import { UNIT_TYPES, UNIT_ORDER } from '../data/units.js';
 import { BATTLEFIELDS, TIMES, GRAPHICS } from '../data/maps.js';
+import { WEATHERS } from '../game/weather.js';
 import { emblemSVG } from './emblems.js';
 import { UNIT_ICONS } from './icons.js';
 import { renderWorldMap } from './worldmap.js';
@@ -25,7 +26,7 @@ export function defaultSetup() {
       { civId: 'romans', regiments: presetRegiments(civById('romans'), 'balanced', 1600, 'historical') },
       { civId: 'celts', regiments: presetRegiments(civById('celts'), 'balanced', 1600, 'historical') }
     ],
-    field: 'plains', time: 'golden', mode: 'historical', graphics: 'ultra', morale: true, seed: 1
+    field: 'plains', time: 'golden', weather: 'clear', mode: 'historical', graphics: 'ultra', morale: true, seed: 1
   };
 }
 
@@ -107,6 +108,7 @@ export class Menu {
         { civId: b.id, regiments: presetRegiments(b, presets[(Math.random() * 5) | 0], n, 'historical') }
       ],
       field: fields[(Math.random() * fields.length) | 0], time: times[(Math.random() * times.length) | 0],
+      weather: Object.keys(WEATHERS)[(Math.random() * Object.keys(WEATHERS).length) | 0],
       mode: 'historical', graphics: this.setup.graphics, morale: true, seed: (Math.random() * 1e6) | 0
     };
   }
@@ -164,6 +166,7 @@ export class Menu {
             <div class="versus">VS</div>
             <label class="field"><span>Battlefield</span><select data-set="field">${opts(BATTLEFIELDS, s.field)}</select></label>
             <label class="field"><span>Time of day</span><select data-set="time">${opts(TIMES, s.time)}</select></label>
+            <label class="field"><span>Weather</span><select data-set="weather">${opts(WEATHERS, s.weather || 'clear')}</select></label>
             <div class="field"><span>Rules</span>
               <div class="seg" data-seg="mode">
                 <button data-v="historical" class="${s.mode === 'historical' ? 'on' : ''}">Historical</button>
@@ -355,6 +358,6 @@ export class Menu {
   }
 }
 
-function opts(obj, cur) {
+export function opts(obj, cur) {
   return Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
 }

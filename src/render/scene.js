@@ -101,7 +101,7 @@ export class World {
   buildLights() {
     const t = this.timeDef;
     const hemi = new THREE.HemisphereLight(t.hemiSky, t.hemiGround, t.hemiI);
-    this.scene.add(hemi);
+    this.scene.add(hemi); this.hemi = hemi;
     const sun = new THREE.DirectionalLight(t.sun, t.sunI);
     sun.castShadow = true;
     const s = this.gfx.shadow;
@@ -159,7 +159,7 @@ export class World {
     const uniforms = {
       uG0: { value: c(f.ground[0]) }, uG1: { value: c(f.ground[1]) }, uG2: { value: c(f.ground[2]) },
       uDirt: { value: c(f.dirt) }, uRock: { value: c(f.rock) }, uField: { value: FIELD },
-      uScorch: { value: null }
+      uScorch: { value: null }, uWet: sharedUniforms.uWet
     };
     this.terrainUniforms = uniforms;
     // scorch / trampling map: battle damage painted at runtime
@@ -180,7 +180,7 @@ export class World {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
           varying vec3 vWPos; varying vec3 vWNrm;
-          uniform vec3 uG0, uG1, uG2, uDirt, uRock; uniform float uField; uniform sampler2D uScorch;
+          uniform vec3 uG0, uG1, uG2, uDirt, uRock; uniform float uField; uniform sampler2D uScorch; uniform float uWet;
           float th(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float tn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
             return mix(mix(th(i), th(i+vec2(1,0)), f.x), mix(th(i+vec2(0,1)), th(i+vec2(1,1)), f.x), f.y); }
@@ -205,9 +205,12 @@ export class World {
             col = mix(col, vec3(.06, .05, .045), sc.g * .8); // scorched
             col = mix(col, vec3(.28, .03, .02), sc.b * .55); // blood
           }
+          // rain soaks flat ground: darker, and puddles collect in hollows of the noise
+          float puddle = smoothstep(.58, .7, tf(P * 0.06 + 91.)) * (1. - smoothstep(.02, .12, slope)) * uWet;
+          col *= 1. - uWet * .32 - puddle * .25;
           diffuseColor.rgb = col;
         `)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = .96 - smoothstep(.22,.42,1.-vWNrm.y) * .15;');
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(.08, .96 - smoothstep(.22,.42,1.-vWNrm.y) * .15 - uWet * .38 - puddle * .45);');
     };
     for (const g of [inner, outer]) {
       const m = new THREE.Mesh(g, mat);
@@ -276,12 +279,12 @@ export class World {
     const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9, envMapIntensity: 0.3 });
     const scorch = this.terrainUniforms.uScorch;
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = sharedUniforms.uTime;
+      sh.uniforms.uTime = sharedUniforms.uTime; sh.uniforms.uWind = sharedUniforms.uWind;
       sh.uniforms.uC0 = { value: c0 }; sh.uniforms.uC1 = { value: c1 };
       sh.uniforms.uScorch = scorch; sh.uniforms.uField = { value: FIELD };
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
-          attribute vec4 iOff; uniform float uTime; uniform sampler2D uScorch; uniform float uField; varying float vH; varying float vR;`)
+          attribute vec4 iOff; uniform float uTime; uniform float uWind; uniform sampler2D uScorch; uniform float uField; varying float vH; varying float vR;`)
         .replace('#include <begin_vertex>', `
           float s = .7 + iOff.w * .8;
           vec2 suv = iOff.xz / (uField * 2.2) + .5;
@@ -290,7 +293,8 @@ export class World {
           float ang = iOff.w * 40.;
           vec3 transformed = position * vec3(1., s, 1.);
           transformed.xz = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * transformed.xz;
-          float w = sin(uTime * 1.6 + iOff.x * .07 + iOff.z * .05) * .5 + sin(uTime * 3.1 + iOff.x * .3) * .2;
+          float gust = .45 + uWind * 1.6;
+          float w = (sin(uTime * (1.2 + uWind) * 1.3 + iOff.x * .07 + iOff.z * .05) * .5 + sin(uTime * 3.1 + iOff.x * .3) * .2) * gust + uWind * .35;
           transformed.x += w * transformed.y * transformed.y * .5;
           transformed.z += w * transformed.y * transformed.y * .2;
           vH = position.y / .5; vR = iOff.w;
@@ -330,10 +334,10 @@ export class World {
       const geo = treeGeometry(kind, f);
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.3 });
       mat.onBeforeCompile = (sh) => {
-        sh.uniforms.uTime = sharedUniforms.uTime;
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+        sh.uniforms.uTime = sharedUniforms.uTime; sh.uniforms.uWind = sharedUniforms.uWind;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uWind;')
           .replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
-            float sway = max(0., position.y - 2.) * .012;
+            float sway = max(0., position.y - 2.) * (.006 + uWind * .03);
             vec4 ip = instanceMatrix[3];
             transformed.x += sin(uTime * 1.1 + ip.x * .05) * sway; transformed.z += cos(uTime * .9 + ip.z * .05) * sway;`);
       };

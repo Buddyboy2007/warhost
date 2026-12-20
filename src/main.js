@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { createBattle, tick, DT, ALIVE, ROUT, DEAD } from './game/sim.js';
 import { makeHeight, makeHeightSampler } from './game/terrain.js';
 import { BATTLEFIELDS, TIMES, GRAPHICS } from './data/maps.js';
+import { WEATHERS } from './game/weather.js';
 import { civById } from './data/civs.js';
 import { createRenderer, World } from './render/scene.js';
 import { UnitsView } from './render/units.js';
@@ -16,6 +17,8 @@ import { Effects } from './render/fx.js';
 import { CameraRig } from './render/camera.js';
 import { Menu, presetRegiments } from './ui/menu.js';
 import { Hud } from './ui/hud.js';
+import { WeatherFX } from './render/weather.js';
+import { WeatherAudio, isMuted } from './audio/weatherAudio.js';
 
 const canvas = document.getElementById('view');
 const ui = document.getElementById('ui');
@@ -46,6 +49,10 @@ class Session {
     this.world = new World(renderer, field, time, this.gfx, heightAt, { lowDetail: false });
     this.units = new UnitsView(this.world.scene, this.B, setup.armies, this.gfx);
     this.fx = new Effects(this.world.scene, this.world);
+    this.weather = new WeatherFX(this.world, setup.weather || 'clear', setup.seed, {
+      audio: demo ? null : new WeatherAudio(),
+      rainDrops: this.gfx.grass >= 150000 ? 16000 : 9000
+    });
     this.rig = new CameraRig(this.world.camera, canvas, heightAt);
     this.rig.onClick = (e) => this.pick(e);
     this.acc = 0; this.visTime = 0;
@@ -81,6 +88,7 @@ class Session {
     this.rig.update(simDt, B, alpha, realDt);
     this.world.followShadow(this.shadowFocus(), this.rig.mode === 'rts' ? this.rig.dist : 120);
     this.units.update(alpha, this.world.camera, this.rig.follow);
+    this.weather.update(simDt, this.visTime, this.world.camera);
     this.world.render(this.visTime);
   }
 
@@ -117,6 +125,7 @@ class Session {
   dispose() {
     this.rig.dispose();
     this.fx.dispose();
+    this.weather.dispose();
     this.units.dispose();
     this.world.dispose();
   }
@@ -145,7 +154,7 @@ function demoSetup() {
       { civId: a, regiments: presetRegiments(civById(a), 'balanced', 420, 'historical').filter(r => r.type !== 'cannon') },
       { civId: b, regiments: presetRegiments(civById(b), 'balanced', 420, 'historical').filter(r => r.type !== 'cannon') }
     ],
-    field: fields[(Math.random() * fields.length) | 0], time: 'golden', mode: 'historical',
+    field: fields[(Math.random() * fields.length) | 0], time: 'golden', weather: 'changing', mode: 'historical',
     graphics: 'high', morale: true, seed: (Math.random() * 1e6) | 0, distance: 0.6
   };
 }
@@ -201,7 +210,9 @@ async function startBattle(setup) {
     togglePause: () => { s.paused = !s.paused; },
     toggleSlowmo: () => { s.slowmo = !s.slowmo; },
     setCamera: (m) => setCamera(m),
-    toMenu: () => showMenu()
+    toMenu: () => showMenu(),
+    cycleWeather: () => cycleWeather(),
+    toggleSound: () => { const m = !isMuted(); s.weather.audio?.setMuted(m); return m; }
   });
   s.onOver = () => {
     if (s.endShown) return;
@@ -216,6 +227,16 @@ async function startBattle(setup) {
     }, 3500);
   };
   hud.toast('Battle begins. Click a soldier to follow them. F1 for controls.', 4000);
+}
+
+const WEATHER_CYCLE = ['clear', 'cloudy', 'rain', 'storm', 'changing'];
+function cycleWeather() {
+  const s = session;
+  if (!s) return;
+  const next = WEATHER_CYCLE[(WEATHER_CYCLE.indexOf(s.weather.choice) + 1) % WEATHER_CYCLE.length];
+  s.weather.setChoice(next);
+  s.setup.weather = next;
+  hud?.toast(`Weather: ${WEATHERS[next].name}`);
 }
 
 function setCamera(m) {
@@ -248,6 +269,8 @@ window.addEventListener('keydown', (e) => {
     case 'BracketRight': { const i = SPEEDS.indexOf(s.speed); s.speed = SPEEDS[Math.min(SPEEDS.length - 1, i + 1)]; s.slowmo = false; break; }
     case 'KeyT': s.slowmo = !s.slowmo; break;
     case 'KeyH': hud?.toggleHidden(); break;
+    case 'KeyN': cycleWeather(); break;
+    case 'KeyM': hud?.toggleSound(); break;
     case 'F1': hud?.toggleHelp(); e.preventDefault(); break;
     case 'Digit1': setCamera('rts'); break;
     case 'Digit2': setCamera('free'); break;
@@ -280,7 +303,7 @@ function loop(now) {
   if (hud && session && !session.demo && fpsT > 0.15) {
     fpsT = 0;
     hud.update(session.B, fps);
-    hud.setState({ speed: session.speed, paused: session.paused, slowmo: session.slowmo, camMode: session.rig.mode });
+    hud.setState({ speed: session.speed, paused: session.paused, slowmo: session.slowmo, camMode: session.rig.mode, weather: session.weather.label, weatherKind: session.weather.kind });
     hud.showFollow(session.B, session.rig.mode === 'follow' || session.rig.mode === 'first' ? session.rig.follow : -1);
   }
 }
