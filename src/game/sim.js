@@ -16,6 +16,10 @@ const CELL = 4;
 const GRID_HALF = FIELD + 120;
 const GRID_N = Math.ceil((GRID_HALF * 2) / CELL);
 const MAX_PROJ = 12000;
+// duel-style melee
+export const WIND = 0.18;      // seconds from swing start to the blow landing
+export const STAGGER = 0.45;   // seconds a hit soldier needs to recover
+const PAIR_W = 0.9;            // how strongly soldiers avoid a foe someone else is already fighting
 
 // soldier states
 export const ALIVE = 0, DEAD = 1, ROUT = 2, GONE = 3;
@@ -77,6 +81,8 @@ export function createBattle(setup, heightAt) {
     state: new Uint8Array(N), deathT: new Float32Array(N), phase: new Float32Array(N),
     atkT: new Float32Array(N).fill(1), speed: new Float32Array(N), chargeReady: new Uint8Array(N),
     kills: new Uint16Array(N), vari: new Float32Array(N), deathDir: new Float32Array(N),
+    hitT: new Float32Array(N).fill(1), wind: new Float32Array(N), pend: new Int32Array(N).fill(-1),
+    foes: new Uint8Array(N), // how many enemies currently target this soldier
     regs: [],
     // spatial grid
     cellStart: new Int32Array(GRID_N * GRID_N + 1), cellItems: new Int32Array(N), cellOf: new Int32Array(N),
@@ -241,8 +247,12 @@ function buildGrid(B) {
   }
 }
 
-/** Nearest enemy (not gone) within r of soldier i, or -1. */
-function nearestEnemy(B, i, r) {
+/**
+ * Nearest enemy (not gone) within r of soldier i, or -1. With pair set, an
+ * enemy someone else is already fighting counts as farther away, so a melee
+ * breaks up into one-on-one fights instead of mobs.
+ */
+function nearestEnemy(B, i, r, pair = false) {
   const { x, z, team, state, cellStart, cellItems } = B;
   const xi = x[i], zi = z[i], ti = team[i];
   const c0x = Math.max(0, Math.floor((xi - r + GRID_HALF) / CELL)), c1x = Math.min(GRID_N - 1, Math.floor((xi + r + GRID_HALF) / CELL));
@@ -254,7 +264,12 @@ function nearestEnemy(B, i, r) {
       for (let k = cellStart[c], e = cellStart[c + 1]; k < e; k++) {
         const j = cellItems[k];
         if (team[j] === ti || state[j] !== ALIVE && state[j] !== ROUT) continue;
-        const dx = x[j] - xi, dz = z[j] - zi, d = dx * dx + dz * dz;
+        const dx = x[j] - xi, dz = z[j] - zi;
+        let d = dx * dx + dz * dz;
+        if (pair) {
+          const others = B.foes[j] - (B.target[i] === j ? 1 : 0);
+          if (others > 0) d *= (1 + PAIR_W * others) ** 2;
+        }
         if (d < bd) { bd = d; best = j; }
       }
     }
@@ -267,6 +282,10 @@ function kill(B, victim, attacker, dirX, dirZ) {
   if (B.state[victim] === DEAD || B.state[victim] === GONE) return;
   B.state[victim] = DEAD; B.hp[victim] = 0; B.deathT[victim] = 0;
   B.deathDir[victim] = Math.atan2(dirX, dirZ);
+  // thrown back along the blow; the body slides to a stop and stays where it falls
+  const throwV = DEFS[B.type[victim]].mounted ? 1.4 : 2.6;
+  B.vx[victim] = dirX * throwV; B.vz[victim] = dirZ * throwV;
+  B.pend[victim] = -1;
   const tv = B.team[victim];
   const sv = B.stats[tv]; sv.alive--; sv.dead++;
   sv.byType[UNIT_ORDER[B.type[victim]]].lost++;
@@ -282,7 +301,14 @@ function kill(B, victim, attacker, dirX, dirZ) {
 function damage(B, victim, attacker, amount, dirX, dirZ) {
   if (B.state[victim] === DEAD || B.state[victim] === GONE) return;
   B.hp[victim] -= amount;
-  if (amount > 6) B.events.push({ t: 'hit', x: B.x[victim], y: B.y[victim] + (DEFS[B.type[victim]].mounted ? 2.2 : 1.3), z: B.z[victim], big: amount > 40 });
+  if (amount > 6) {
+    const dv = DEFS[B.type[victim]];
+    B.events.push({ t: 'hit', i: victim, x: B.x[victim], y: B.y[victim] + (dv.mounted ? 2.2 : 1.3), z: B.z[victim], big: amount > 40 });
+    // flinch: knocked back a step and unable to swing until recovered
+    B.hitT[victim] = 0;
+    const push = Math.min(3, 0.8 + amount / 12) / dv.mass;
+    B.vx[victim] += dirX * push; B.vz[victim] += dirZ * push;
+  }
   if (B.hp[victim] <= 0) kill(B, victim, attacker, dirX, dirZ);
 }
 
@@ -328,6 +354,12 @@ function chargeImpact(B, i, rad) {
       if (dj.brace && facing < -0.4 && state[j] === ALIVE) {
         damage(B, i, j, dj.damage * dj.brace * (0.8 + B.rand() * 0.4), sn, cs);
         if (B.rand() < 0.5) continue; // the horse balks
+      }
+      // horse meets charging horse face to face: both lines take the shock
+      if (dj.mounted && dj.charge && B.chargeReady[j] && B.speed[j] > 0.55 && facing < -0.4 && state[j] === ALIVE) {
+        B.chargeReady[j] = 0;
+        damage(B, i, j, computeDamage(dj.charge, 0.3, 'cav', di, B.rand()), -sn, -cs);
+        B.vx[j] *= 0.45; B.vz[j] *= 0.45;
       }
       const mass = dj.mass;
       damage(B, j, i, computeDamage(di.charge, 0.3, 'cav', dj, B.rand()), sn, cs);
@@ -652,15 +684,41 @@ export function tick(B, dt = DT) {
   moveAnchors(B, dt);
 
   const { N, x, z, vx, vz, face, state, team, type, reg, target } = B;
+  const foes = B.foes;
+  foes.fill(0);
+  for (let i = 0; i < N; i++) {
+    const t = target[i];
+    if (t >= 0 && state[i] === ALIVE && foes[t] < 255) foes[t]++;
+  }
   for (let i = 0; i < N; i++) {
     B.px[i] = x[i]; B.pz[i] = z[i]; B.py[i] = B.y[i];
     const st = state[i];
     if (st === GONE) continue;
-    if (st === DEAD) { if (B.deathT[i] < 1) B.deathT[i] = Math.min(1, B.deathT[i] + dt / 1.1); continue; }
+    if (st === DEAD) {
+      if (B.deathT[i] < 1) {
+        B.deathT[i] = Math.min(1, B.deathT[i] + dt / 1.1);
+        x[i] += vx[i] * dt; z[i] += vz[i] * dt;
+        const fr = Math.max(0, 1 - 5 * dt);
+        vx[i] *= fr; vz[i] *= fr;
+      }
+      continue;
+    }
     const def = DEFS[type[i]];
     const r = B.regs[reg[i]];
     B.cd[i] -= dt; B.rcd[i] -= dt;
     if (B.atkT[i] < 1) B.atkT[i] = Math.min(1, B.atkT[i] + dt / (def.ranged && def.cls !== 'cav' ? 0.6 : 0.45));
+    if (B.hitT[i] < 1) B.hitT[i] = Math.min(1, B.hitT[i] + dt / STAGGER);
+    // a swing in progress lands once the wind-up is over, if the foe is still in reach
+    if (B.pend[i] >= 0) {
+      B.wind[i] -= dt;
+      if (B.wind[i] <= 0) {
+        const j = B.pend[i]; B.pend[i] = -1;
+        if (st === ALIVE && (state[j] === ALIVE || state[j] === ROUT)) {
+          const reach = def.reach + def.radius + DEFS[type[j]].radius + 0.6;
+          if (Math.hypot(x[j] - x[i], z[j] - z[i]) <= reach) meleeStrike(B, i, j);
+        }
+      }
+    }
 
     let gx, gz, spd = def.walk, wantFace = null;
 
@@ -673,7 +731,7 @@ export function tick(B, dt = DT) {
       const engaging = r.mode === 'engage' || r.mode === 'charge';
       if ((i + B.tickNo) % 6 === 0 || (target[i] >= 0 && state[target[i]] !== ALIVE && state[target[i]] !== ROUT)) {
         const rad = engaging ? (def.mounted ? 18 : 12) : def.cls === 'siege' ? 6 : 3.2;
-        target[i] = nearestEnemy(B, i, rad);
+        target[i] = nearestEnemy(B, i, rad, engaging && !def.ranged);
       }
       const t = target[i];
       let fighting = false;
@@ -688,10 +746,10 @@ export function tick(B, dt = DT) {
           if (d > reach * 0.9) { gx = x[t]; gz = z[t]; spd = (engaging || d < 6) ? def.run : def.walk; }
           else { gx = x[i]; gz = z[i]; spd = 0; }
           if (def.charge && B.chargeReady[i] && B.speed[i] > 0.55 && d < reach + 1.5) chargeImpact(B, i, def.radius);
-          if (d <= reach && B.cd[i] <= 0) {
+          if (d <= reach && B.cd[i] <= 0 && B.pend[i] < 0 && B.hitT[i] >= 0.6) {
             B.cd[i] = def.cooldown * (0.85 + B.rand() * 0.3);
             B.atkT[i] = 0;
-            meleeStrike(B, i, t);
+            B.pend[i] = t; B.wind[i] = WIND;
           }
         }
       }
